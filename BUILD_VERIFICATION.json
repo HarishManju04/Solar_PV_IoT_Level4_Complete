@@ -1,0 +1,14 @@
+{
+  "source_archive": "Solar_PV_IoT_Level4_Complete.zip",
+  "cloud_engine_in_env": "django_tidb",
+  "database_host_configured": true,
+  "db_ca_file_exists": true,
+  "device_tokens_enabled": true,
+  "ml_demo_model_included": true,
+  "ml_demo_source": "synthetic_demo",
+  "project_root": "Solar_PV_IoT_Level4_Complete",
+  "notes": [
+    "Live TiDB network connection could not be verified from build environment due DNS/network egress restriction.",
+    "Public Django API hosting cannot be created without the user's hosting account/domain; Pico W CLOUD_API_URL is blank until deployment."
+  ]
+}

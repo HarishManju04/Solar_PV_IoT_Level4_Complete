@@ -1,0 +1,11 @@
+# Secrets and local environments
+backend/.env
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+**/*.pyc
+# Locally generated telemetry / training artifacts
+backend/data/collected_*.csv
+backend/ml/__pycache__/
+staticfiles/
+*.log

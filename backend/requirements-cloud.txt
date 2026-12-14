@@ -1,0 +1,4 @@
+# Install this file for the original TiDB Cloud database configuration.
+-r requirements.txt
+django-tidb>=5.2,<5.3
+mysqlclient>=2.2,<3.0

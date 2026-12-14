@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solar PV 3D Twin – Fusion and Cleaning Control</title>
+<style>
+:root{--bg:#eef3fa;--cd:#fff;--tx:#0f2744;--mu:#5b6b82;--bd:#d5dfee;--ac:#1a73e8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1626;--cd:#13233b;--tx:#e6eefc;--mu:#97a8c4;--bd:#2a3d5e;--ac:#5aa2ff}}
+:root[data-theme="dark"]{--bg:#0b1626;--cd:#13233b;--tx:#e6eefc;--mu:#97a8c4;--bd:#2a3d5e;--ac:#5aa2ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px}
+h1{font-size:16px;margin:0}
+#view{position:relative;height:56vh;min-height:320px;background:#8fc6f2;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;left:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.pill{padding:4px 10px;border-radius:99px;font-weight:700;font-size:12px;color:#fff;background:#555}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}
+.cd{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:12px;min-width:0}
+h2{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.k{border:1px solid var(--bd);border-radius:8px;padding:5px 8px}.k b{display:block;font-size:17px}.k span{font-size:11px;color:var(--mu)}
+button,select{font:inherit;border:1px solid var(--bd);background:var(--cd);color:var(--tx);border-radius:8px;padding:7px 10px;cursor:pointer}
+button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+button:disabled,input:disabled{opacity:.4;cursor:not-allowed}
+#scb button{text-transform:capitalize}
+.r{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+label{display:grid;grid-template-columns:96px 1fr 58px;gap:6px;align-items:center;font-size:12px;margin:4px 0}
+label b{text-align:right}
+input[type=range]{width:100%}
+.bar{height:8px;background:var(--bd);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+textarea{width:100%;box-sizing:border-box;height:56px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;font:12px ui-monospace,monospace}
+#lg{height:150px;overflow:auto;font:12px ui-monospace,monospace;white-space:pre-wrap}
+small{color:var(--mu)}
+</style></head><body>
+<header><h1>☀️ Solar PV 3D Twin · Fusion + Motor Cleaning</h1>
+<div class="r"><button id="bA">AUTO</button><button id="bM">MANUAL</button></div></header>
+<div id="view"><div id="hud"><span class="pill" id="pD"></span><span class="pill" id="pA"></span><span class="pill" id="pS"></span></div></div>
+<main>
+<section class="cd"><h2>Virtual sensors</h2><div class="g" id="sen"></div></section>
+<section class="cd"><h2>Reliability-aware diagnosis</h2><div id="dg"></div></section>
+<section class="cd"><h2>Inputs · <span id="src"></span></h2><div id="sl"></div>
+<label><span>Electrical fault</span><input type="checkbox" id="el"><b></b></label>
+<label><span>Sensor fault</span><select id="sf"><option>ok</option><option>noisy</option><option>stuck</option><option>missing</option><option>bias</option></select><b></b></label>
+<div class="r" id="scb"></div>
+<label style="grid-template-columns:auto 1fr"><input type="checkbox" id="dm" checked><span>Auto demo cycle (AUTO mode)</span></label></section>
+<section class="cd"><h2>Cleaning motor and pump</h2><div id="ac"></div><div class="bar"><i id="pr"></i></div>
+<div class="r"><button id="go">▶ Clean cycle</button><button id="st">■ Stop</button><button id="ju">▲ Jog</button><button id="jd">▼ Jog</button><button id="br">Brush</button><button id="pu">Pump</button></div>
+<small>Manual drive is interlocked when the panel is overheating or has an electrical fault.</small></section>
+<section class="cd"><h2>Wokwi bridge</h2><small>Run the upgraded sketch in Wokwi, copy a PVJSON line from the Serial Monitor and paste it here.</small><textarea id="wk"></textarea><div class="r"><button id="ap">Apply Wokwi values</button></div></section>
+<section class="cd"><h2>Event log</h2><div id="lg"></div></section>
+</main>
+<small style="display:block;padding:0 12px 12px">Software simulation only: values are illustrative, not field measurements. Do not connect this logic to real motors without independent interlocks.</small>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),cl=(v,a,b)=>Math.min(b,Math.max(a,v)),W=4,H=2.6;
+const S={mode:'AUTO',G:850,T:46,soil:55,shade:0,hl:96,heat:0,elec:0,sf:'ok',ovV:null,ovI:null,u:.4,dm:6,di:0,sc:0,stuck:null},
+C={on:0,ph:'idle',p:0,s0:0,pb:0,cool:0,ok:0,chk:0},M={brush:0,pump:0,jog:0},R={},LG=[],
+DEMO=['soiling','shading','normal','heat','soiling','electrical','sensor'],
+SL=[['G','Irradiance',0,1100,'W/m²'],['T','Panel temp',10,90,'°C'],['soil','Soiling',0,100,'%'],['shade','Shading',0,100,'%'],['hl','Sensor health',0,100,'%']];
+let clk=0;
+/* ---------- 3D scene ---------- */
+const ev=$('view'),rd=new THREE.WebGLRenderer({antialias:true}),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),
+day=new THREE.Color(0x8fc6f2),dusk=new THREE.Color(0x3b4a66),bg=sc.background=new THREE.Color(),
+plane=new THREE.Plane(new THREE.Vector3(0,1,0),1e5),V3=()=>new THREE.Vector3(),tmp=V3(),a1=V3(),a2=V3(),a3=V3();
+rd.localClippingEnabled=true;rd.setPixelRatio(Math.min(devicePixelRatio,2));ev.appendChild(rd.domElement);
+const hemi=new THREE.HemisphereLight(0xffffff,0x667755,.8),sun=new THREE.DirectionalLight(0xffffff,1);sc.add(hemi,sun);
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:.3},o)),
+mesh=(g,m,x,y,z,p)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);(p||sc).add(o);return o},
+bx=(w,h,d,m,x,y,z,p)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,p),
+cy=(r,l,m,x,y,z,p,rot)=>{const g=new THREE.CylinderGeometry(r,r,l,20);if(rot==='x')g.rotateZ(Math.PI/2);if(rot==='z')g.rotateX(Math.PI/2);return mesh(g,m,x,y,z,p)},
+tx=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return new THREE.CanvasTexture(c)};
+const sunM=mesh(new THREE.SphereGeometry(1.2,24,16),new THREE.MeshBasicMaterial({color:0xffd54a}),0,0,0);
+const gr=mesh(new THREE.PlaneGeometry(60,60),mat(0x7d9669,{metalness:0}),0,0,0);gr.rotation.x=-Math.PI/2;
+const pvT=tx(600,390,g=>{g.fillStyle='#0a2a5e';g.fillRect(0,0,600,390);for(let i=0;i<10;i++)for(let j=0;j<6;j++){const x=8+i*58,y=8+j*63,d=g.createLinearGradient(x,y,x+54,y+58);d.addColorStop(0,'#2d68bd');d.addColorStop(1,'#12397f');g.fillStyle=d;g.fillRect(x,y,54,58);g.fillStyle='#a9c2ec';for(let k=1;k<4;k++)g.fillRect(x+k*13.5,y,1.5,58)}}),
+dustT=tx(256,166,g=>{g.fillStyle='rgba(150,118,70,.6)';g.fillRect(0,0,256,166);for(let i=0;i<2600;i++){g.fillStyle='rgba('+(110+Math.random()*90|0)+','+(85+Math.random()*60|0)+',50,'+Math.random()+')';g.fillRect(Math.random()*256,Math.random()*166,2,2)}});
+const tilt=new THREE.Group();tilt.position.set(0,1.3,0);tilt.rotation.x=-(Math.PI/2-.49);sc.add(tilt);
+const panM=mat(0xffffff,{map:pvT,roughness:.25,metalness:.4}),
+dustM=new THREE.MeshBasicMaterial({map:dustT,transparent:true,opacity:.5,depthWrite:false,clippingPlanes:[plane]}),
+wetM=new THREE.MeshBasicMaterial({color:0x7cc8ff,transparent:true,opacity:.35,depthWrite:false}),
+shM=new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.6,depthWrite:false}),PG=()=>new THREE.PlaneGeometry(W,H);
+bx(W+.14,H+.14,.06,mat(0xb7bcc4),0,0,-.031,tilt);mesh(PG(),panM,0,0,.002,tilt);
+mesh(PG(),dustM,0,0,.008,tilt);
+const wet=mesh(PG(),wetM,0,0,.012,tilt),shade=mesh(PG(),shM,0,0,.016,tilt),stl=mat(0x4a4f57);
+[-1,1].forEach(s=>{bx(.06,H+.3,.05,stl,s*(W/2+.1),0,.03,tilt);bx(.07,.69,.07,stl,s*1.6,.345,1.148);bx(.07,1.91,.07,stl,s*1.6,.955,-1.148)});
+const carr=new THREE.Group();tilt.add(carr);
+const brush=cy(.08,W+.05,mat(0x1f6fe0,{roughness:.9}),0,0,.09,carr,'x');
+[-1,1].forEach(s=>bx(.05,.2,.22,stl,s*(W/2+.07),0,.1,carr));
+cy(.02,W,mat(0x2a7fd4),0,.04,.24,carr,'x');bx(.3,.22,.22,mat(0x222831),W/2+.3,0,.12,carr);
+const gear=cy(.07,.05,mat(0xdddddd),W/2+.3,0,.26,carr,'z');bx(.09,.02,.02,mat(0xe53e3e),.04,0,.03,gear);
+const N=120,pp=new Float32Array(N*3),pg=new THREE.BufferGeometry();
+for(let i=0;i<N;i++){pp[i*3]=(Math.random()-.5)*W;pp[i*3+1]=Math.random()*.2;pp[i*3+2]=.02+Math.random()*.22}
+pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+const spray=new THREE.Points(pg,new THREE.PointsMaterial({color:0x9fd8ff,size:.06,transparent:true,opacity:.9}));spray.frustumCulled=false;carr.add(spray);
+cy(.28,.6,mat(0x2a7fd4),2.9,.3,1.9);bx(.35,.3,.3,mat(0x555b66),2.3,.15,1.9);
+const led=mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0x333333}),2.3,.38,1.9);
+bx(.5,.8,.3,mat(0x2d3748),-2.6,.4,1.9);
+const lamp=mesh(new THREE.SphereGeometry(.1,12,8),new THREE.MeshBasicMaterial({color:0x2ee66b}),-2.6,.92,1.9);
+const hb=[...Array(14)].map(()=>mesh(new THREE.SphereGeometry(.035,8,6),mat(0x1b8a4b),0,0,0));
+const cloud=new THREE.Group();[[0,0,0,.8],[.8,.1,0,.6],[-.8,0,.1,.65],[.3,.3,0,.55]].forEach(([x,y,z,r])=>mesh(new THREE.SphereGeometry(r,14,10),mat(0xffffff,{roughness:1,metalness:0}),x,y,z,cloud));cloud.position.set(-3,5,0);sc.add(cloud);
+/* orbit / pinch camera */
+let th=.55,ph=1.15,rad=11,pd=1;const ptr=new Map(),cv=rd.domElement,
+pinch=()=>{const a=[...ptr.values()];return a.length<2?1:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);pd=pinch()});
+cv.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;if(ptr.size===1){th-=(e.clientX-o[0])*.008;ph=cl(ph-(e.clientY-o[1])*.008,.2,1.5)}
+ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===2){const d=pinch();rad=cl(rad*pd/d,4,26);pd=d}});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,e=>ptr.delete(e.pointerId)));
+cv.addEventListener('wheel',e=>{e.preventDefault();rad=cl(rad*(1+e.deltaY*.001),4,26)},{passive:false});
+const rs=()=>{const w=ev.clientWidth,h=ev.clientHeight;rd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};new ResizeObserver(rs).observe(ev);rs();
+/* ---------- logic ---------- */
+const log=m=>{LG.unshift('['+String(clk|0).padStart(3,'0')+'s] '+m);LG.length=Math.min(LG.length,60);$('lg').textContent=LG.join('\n')};
+function sync(){SL.forEach(([k,,,,u])=>{$('s_'+k).value=S[k];$('v_'+k).textContent=Math.round(S[k])+' '+u});$('el').checked=!!S.elec;$('sf').value=S.sf}
+function scn(n){
+ Object.assign(S,{shade:0,heat:0,elec:0,sf:'ok',ovV:null,ovI:null});
+ if(n==='normal')S.soil=5;
+ if(n==='soiling')S.soil=78;
+ if(n==='shading'){S.shade=60;S.soil=15}
+ if(n==='heat'){S.heat=1;S.soil=15}
+ if(n==='electrical'){S.elec=1;S.soil=15}
+ if(n==='combined'){S.soil=75;S.shade=55}
+ if(n==='sensor'){S.sf=['noisy','stuck','missing','bias'][S.sc++%4];S.soil=72}
+ S.T=25+.025*S.G+S.heat*35;sync();log('Scenario: '+n+(S.sf!=='ok'?' ('+S.sf+')':''));
+}
+function mode(m){S.mode=m;const a=m==='AUTO';if(a){S.ovV=S.ovI=null;M.brush=M.pump=M.jog=0}
+ $('bA').className=a?'on':'';$('bM').className=a?'':'on';
+ SL.forEach(([k])=>$('s_'+k).disabled=a);['go','ju','jd','br','pu'].forEach(i=>$(i).disabled=a);
+ $('src').textContent=a?'simulated automatically':'your manual values';log('Mode: '+m);sync()}
+function env(dt){
+ if(S.mode!=='AUTO')return;
+ S.u=(S.u+dt/80)%1;S.G=1000*Math.sin(Math.PI*(.12+.76*S.u));
+ if(!C.on)S.soil=cl(S.soil+dt*.6,0,100);
+ S.T=25+.025*S.G+S.heat*35;
+ if($('dm').checked&&(S.dm+=dt)>18){S.dm=0;scn(DEMO[S.di++%DEMO.length])}
+}
+function read(){
+ let g=S.G;
+ if(S.sf==='stuck'){if(S.stuck==null)S.stuck=g;g=S.stuck}else S.stuck=null;
+ if(S.sf==='noisy')g*=1+(Math.random()-.5)*.8;
+ if(S.sf==='bias')g*=1.35;
+ const miss=S.sf==='missing',hl=S.sf==='ok'?S.hl:{noisy:52,stuck:45,missing:30,bias:55}[S.sf],
+ tf=cl(1-Math.max(0,S.T-25)*.004,.65,1);
+ let V=S.elec?3.5:24+6*S.G/1000,I=S.elec?.25:200*S.G/1000*tf*(1-.45*S.soil/100)*(1-.8*S.shade/100)/V;
+ if(S.ovV!=null){V=S.ovV;I=S.ovI}
+ const Gr=miss?0:g,P=V*I,Pe=200*Gr/1000*tf;
+ Object.assign(R,{Gm:miss?NaN:g,Gr,hl,V,I,P,Pe,res:Pe>5?(P-Pe)/Pe*100:0});
+}
+function diag(){
+ const {Gr,hl,V,I,P,Pe}=R,T=S.T,so=S.soil,sh=S.shade,low=Pe>10&&P<Pe*.85,hot=T>65,el=(V<5||I<.4)&&Gr>250;
+ let d,a,x;
+ if(hl<60){d='SENSOR QUALITY';a='WAIT';x='Unreliable sensor data, so cleaning is blocked'}
+ else if(hot){d='OVERHEATING';a='DO NOT CLEAN';x='Panel too hot: cold water causes thermal shock'}
+ else if(el){d='ELECTRICAL FAULT';a='DO NOT CLEAN';x='Check wiring/inverter, keep water away'}
+ else if(sh>45){d='SHADING';a='DO NOT CLEAN';x='Shade '+sh.toFixed(0)+'% explains the power loss'}
+ else if(so>=60&&low){d='SOILING LIKELY';a='CLEAN';x='Soiling plus power loss, sensors trusted'}
+ else if(so>=60){d='SOILING POSSIBLE';a='WAIT';x='Soiling high but power loss is weak'}
+ else if(low){d='POWER ANOMALY';a='WAIT';x='Low output, cause not confirmed'}
+ else{d='NORMAL';a='DO NOT CLEAN';x='No strong cleaning evidence'}
+ let cf=95;if(hl<80)cf-=(80-hl)*1.2;if(Pe<10)cf-=20;
+ const w=hl/100;
+ Object.assign(R,{d,a,x,hot,el,cf:cl(cf,10,99),ev:{Soiling:so/100*w,Shading:sh/100*w,Thermal:cl((T-45)/25,0,1),Electrical:el?1:0,'Sensor fault':1-w}});
+}
+function start(by){
+ if(C.on)return;
+ if(R.hot||R.el){log('BLOCKED ('+by+'): '+R.d+' interlock');return}
+ if(R.a!=='CLEAN'&&by!=='auto')log('Manual override: diagnosis is '+R.d+', cleaning may not recover power');
+ Object.assign(C,{on:1,ph:C.p>.02?'home':'wash',s0:S.soil,pb:R.P});log('Cleaning started ('+by+'): carriage up, brush + pump ON');
+}
+function stop(w){if(!C.on&&!M.brush&&!M.pump)return;C.on=0;C.ph='idle';M.brush=M.pump=0;C.cool=30;log('Stopped: '+w)}
+function cstep(dt){
+ if(C.on){
+  if(R.hot||R.el){stop('E-STOP '+R.d);return}
+  if(C.ph==='home'){C.p=Math.max(0,C.p-.3*dt);if(C.p<=0){C.ph='wash';C.s0=S.soil}}
+  else if(C.ph==='wash'){C.p=Math.min(1,C.p+.13*dt);S.soil=C.s0*(1-C.p)+4*C.p;if(C.p>=1){C.ph='back';log('Wash pass done, return pass (brush only)')}}
+  else{C.p=Math.max(0,C.p-.2*dt);if(C.p<=0){C.on=0;C.ph='idle';C.cool=15;C.chk=1.5;log('Cycle complete, carriage parked')}}
+ }else if(S.mode==='MANUAL'){
+  if(M.jog){const np=cl(C.p+M.jog*.13*dt,0,1),d=Math.abs(np-C.p);if(M.brush&&M.pump)S.soil=Math.max(4,S.soil-d*(S.soil-4));C.p=np}
+ }else if(C.p>0)C.p=Math.max(0,C.p-.2*dt);
+ if(S.mode==='AUTO'&&!C.on&&C.cool<=0){if(R.a==='CLEAN'){if((C.ok+=dt)>2)start('auto')}else C.ok=0}
+ C.cool=Math.max(0,C.cool-dt);
+ if(C.chk>0&&(C.chk-=dt)<=0)log('Verify: power '+C.pb.toFixed(0)+' W → '+R.P.toFixed(0)+' W (expected clean '+R.Pe.toFixed(0)+' W)');
+}
+function tog(k){if(R.hot||R.el){log('BLOCKED: '+R.d+' interlock');return}M[k]=M[k]?0:1;log(k+(M[k]?' ON':' OFF'))}
+/* ---------- render ---------- */
+function draw(dt,t){
+ const g=cl(S.G/1000,0,1.1),man=S.mode==='MANUAL',wash=C.on&&C.ph==='wash',bo=wash||(man&&M.brush),po=wash||(man&&M.pump),mv=C.on||(man&&M.jog);
+ bg.copy(dusk).lerp(day,cl(g,0,1));sun.intensity=.25+.9*g;hemi.intensity=.35+.5*g;
+ sun.position.set(Math.cos(.3+g)*22,Math.sin(.3+g)*22,10);sunM.position.copy(sun.position).multiplyScalar(1.6);
+ dustM.opacity=(wash?C.s0:S.soil)/100*.85;
+ carr.position.y=-H/2+C.p*H;tilt.updateMatrixWorld(true);
+ if(wash){tmp.set(0,1,0).transformDirection(tilt.matrixWorld);a1.set(0,carr.position.y,0);tilt.localToWorld(a1);plane.setFromNormalAndCoplanarPoint(tmp,a1)}else plane.constant=1e5;
+ if(bo)brush.rotation.x-=dt*14;if(mv)gear.rotation.z+=dt*8;
+ wet.visible=wash;wet.scale.y=Math.max(.001,C.p);wet.position.y=-H/2+H*wet.scale.y/2;
+ shade.scale.x=Math.max(.001,S.shade/100);shade.position.x=-W/2+W*shade.scale.x/2;shM.opacity=S.shade>1?.6:0;
+ cloud.visible=S.shade>5;cloud.position.x=-4+S.shade/100*3;
+ const h=cl((S.T-55)/30,0,1);panM.emissive.setRGB(h*.6,h*.12,0);
+ spray.visible=po;if(po){for(let i=0;i<N;i++){pp[i*3+2]-=dt*.4;pp[i*3+1]+=dt*.1;if(pp[i*3+2]<.02){pp[i*3]=(Math.random()-.5)*W;pp[i*3+1]=0;pp[i*3+2]=.24}}pg.attributes.position.needsUpdate=true}
+ led.material.color.setHex(po?0x2ee66b:0x333333);
+ lamp.material.color.setHex(R.el?((t*5|0)%2?0xff2200:0x330000):R.a==='CLEAN'?0x2a7fff:R.a==='WAIT'?0xf2b84b:R.d==='NORMAL'?0x2ee66b:0xe53e3e);
+ a2.set(W/2+.3,0,.12);carr.localToWorld(a2);a1.set(2.3,.3,1.9);a3.copy(a1).add(a2).multiplyScalar(.5);a3.y-=.9;
+ hb.forEach((m,i)=>{const s=i/(hb.length-1),q=1-s;m.position.set(q*q*a1.x+2*q*s*a3.x+s*s*a2.x,q*q*a1.y+2*q*s*a3.y+s*s*a2.y,q*q*a1.z+2*q*s*a3.z+s*s*a2.z)});
+ cam.position.set(rad*Math.sin(ph)*Math.sin(th),1.3+rad*Math.cos(ph),rad*Math.sin(ph)*Math.cos(th));cam.lookAt(0,1.1,0);rd.render(sc,cam);
+}
+function tick(){
+ const f=(v,d=0)=>isFinite(v)?v.toFixed(d):'--',man=S.mode==='MANUAL';
+ $('sen').innerHTML=[['Irradiance',f(R.Gm)+' W/m²'],['Panel temp',f(S.T,1)+' °C'],['Voltage',f(R.V,1)+' V'],['Current',f(R.I,2)+' A'],['Soiling',f(S.soil)+' %'],['Shading',f(S.shade)+' %'],['Sensor health',f(R.hl)+' %'],['Power / expected',f(R.P)+' / '+f(R.Pe)+' W']].map(([n,v])=>`<div class=k><span>${n}</span><b>${v}</b></div>`).join('');
+ const col=R.a==='CLEAN'?'#1a73e8':R.a==='WAIT'?'#c77d00':R.d==='NORMAL'?'#13875b':'#c53030',dec=R.a==='WAIT'?'WAIT FOR MORE EVIDENCE':R.a;
+ $('dg').innerHTML=`<b style="font-size:18px;color:${col}">${R.d}</b> <small>confidence ${f(R.cf)}%</small><div>${R.x}</div><small>Power residual ${f(R.res)}% vs expected</small>`+Object.entries(R.ev).map(([n,v])=>`<label style="grid-template-columns:96px 1fr 40px">${n}<div class=bar><i style="width:${v*100}%"></i></div><b>${f(v*100)}%</b></label>`).join('')+`<div>Decision: <b>${dec}</b></div>`;
+ $('pD').textContent=R.d;$('pD').style.background=col;$('pA').textContent=dec;$('pA').style.background={CLEAN:'#1a73e8','DO NOT CLEAN':'#c53030',WAIT:'#c77d00'}[R.a];
+ const wash=C.on&&C.ph==='wash',bo=wash||(man&&M.brush),po=wash||(man&&M.pump),mv=C.on||(man&&M.jog);
+ $('pS').textContent=C.on?'CLEANING · '+C.ph.toUpperCase():mv||bo||po?'MANUAL DRIVE':'IDLE';
+ $('ac').innerHTML=`Mode <b>${S.mode}</b> · Stepper ${mv?'<b>RUNNING</b>':'stopped'} · Brush ${bo?'<b>ON</b>':'off'} · Pump ${po?'<b>ON</b>':'off'}`;
+ $('pr').style.width=C.p*100+'%';$('br').className=M.brush?'on':'';$('pu').className=M.pump?'on':'';
+}
+/* ---------- wiring ---------- */
+$('sl').innerHTML=SL.map(([k,n,a,b])=>`<label>${n}<input type=range min=${a} max=${b} step=1 id=s_${k}><b id=v_${k}></b></label>`).join('');
+SL.forEach(([k])=>$('s_'+k).oninput=e=>{S[k]=+e.target.value;S.ovV=S.ovI=null;sync()});
+$('scb').innerHTML=['normal','soiling','shading','heat','electrical','sensor','combined'].map(n=>`<button data-n=${n}>${n}</button>`).join('');
+$('scb').onclick=e=>{const n=e.target.dataset.n;if(n)scn(n)};
+$('el').onchange=e=>{S.elec=+e.target.checked;sync()};$('sf').onchange=e=>{S.sf=e.target.value};
+$('bA').onclick=()=>mode('AUTO');$('bM').onclick=()=>mode('MANUAL');
+$('go').onclick=()=>start('manual');$('st').onclick=()=>stop('operator');$('br').onclick=()=>tog('brush');$('pu').onclick=()=>tog('pump');
+['ju','jd'].forEach((i,n)=>{const b=$(i),s=n?-1:1;b.onpointerdown=()=>M.jog=s;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>M.jog=0});
+$('ap').onclick=()=>{try{const t=$('wk').value,j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));mode('MANUAL');
+ Object.assign(S,{G:j.G,T:j.T,soil:j.soil,shade:j.shade,hl:j.health,ovV:j.V,ovI:j.I,sf:'ok',elec:0,heat:0});sync();log('Applied Wokwi values')}catch(e){log('Wokwi line not recognised')}};
+mode('AUTO');log('Ready: drag to orbit, wheel or pinch to zoom');
+let last=performance.now(),acc=1;
+(function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;clk+=dt;env(dt);acc+=dt;
+ if(acc>.2){acc=0;read();diag();if(S.mode==='AUTO')sync();tick()}
+ cstep(dt);draw(dt,clk);requestAnimationFrame(loop)})(last);
+})();
+</script></body></html>

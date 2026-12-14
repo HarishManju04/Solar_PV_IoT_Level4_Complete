@@ -1,0 +1,11 @@
+3D component,Hover details,Connected electronics / pins,Physical vs simulation note
+Solar PV module,PV module and electrical output,Voltage input GP27 ADC1; current input GP28 ADC2; irradiance LDR GP26 ADC0; DHT22 GP4,Potentiometers simulate voltage/current in Wokwi
+Sun,Light source / irradiance input,LDR GP26 ADC0,LDR is an uncalibrated proxy
+Dust layer,Soiling estimate,Software config value in node config.py,No physical dust sensor connected
+Shading overlay,Shading estimate,Software config value in node config.py,No physical shading sensor connected
+Cleaning brush,Brush mechanism,Servo PWM GP18,Servo movement is simulated
+Pump representation,Wash-water subsystem,No pump driver/pin in current Wokwi circuit,Visual-only placeholder
+Controller enclosure,Pico W controller and node electronics,GP26 LDR; GP27 voltage; GP28 current; GP4 DHT22; GP0/GP1 OLED; GP18 servo; GP14/15/16 LEDs; GP19 buzzer,Board representation in 3D; actual circuit is in Wokwi diagram
+OLED,Local display,I2C SDA GP0; SCL GP1; 3V3; GND,SSD1306 Wokwi part
+Status lamp,Status indicators,Green GP14; Yellow GP15; Red GP16 with 220-ohm resistors; buzzer GP19,LEDs and buzzer in Wokwi diagram
+Mounting frame,Mechanical support,None,Mechanical-only component

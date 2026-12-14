@@ -1,0 +1,12 @@
+Component,Pin,Signal
+DHT22,GP4,DATA
+LDR,GP26,AO / ADC0
+Voltage potentiometer,GP27,SIG / ADC1
+Current potentiometer,GP28,SIG / ADC2
+SSD1306,GP0,SDA
+SSD1306,GP1,SCL
+Servo,GP18,PWM
+Green LED,GP14,Status
+Yellow LED,GP15,Warning
+Red LED,GP16,Fault
+Buzzer,GP19,Positive

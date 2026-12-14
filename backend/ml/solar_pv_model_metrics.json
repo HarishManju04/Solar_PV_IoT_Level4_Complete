@@ -1,0 +1,147 @@
+{
+  "model_name": "RandomForestClassifier",
+  "model_source": "synthetic_demo",
+  "data_sources": [
+    "SYNTHETIC_DEMO_ONLY"
+  ],
+  "training_rows": 900,
+  "duplicate_rows_removed": 0,
+  "features": [
+    "irradiance_w_m2",
+    "temperature_c",
+    "humidity_pct",
+    "pv_voltage_v",
+    "pv_current_a",
+    "pv_power_w",
+    "sensor_health_pct"
+  ],
+  "classes": [
+    "ELECTRICAL_OUTPUT_LOW",
+    "NORMAL",
+    "OVER_TEMPERATURE",
+    "PARTIAL_SHADING",
+    "SENSOR_UNRELIABLE",
+    "SOILING_LIKELY"
+  ],
+  "class_counts": {
+    "ELECTRICAL_OUTPUT_LOW": 150,
+    "NORMAL": 150,
+    "OVER_TEMPERATURE": 150,
+    "PARTIAL_SHADING": 150,
+    "SENSOR_UNRELIABLE": 150,
+    "SOILING_LIKELY": 150
+  },
+  "test_accuracy": 0.9833333333333333,
+  "test_balanced_accuracy": 0.9833333333333334,
+  "warning": "Synthetic/demo or pseudo-labelled metrics are not real-world validation.",
+  "dataset_file": "solar_pv_synthetic_demo.csv",
+  "classification_report": {
+    "ELECTRICAL_OUTPUT_LOW": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 30.0
+    },
+    "NORMAL": {
+      "precision": 0.967741935483871,
+      "recall": 1.0,
+      "f1-score": 0.9836065573770492,
+      "support": 30.0
+    },
+    "OVER_TEMPERATURE": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 30.0
+    },
+    "PARTIAL_SHADING": {
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1-score": 0.967741935483871,
+      "support": 30.0
+    },
+    "SENSOR_UNRELIABLE": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 30.0
+    },
+    "SOILING_LIKELY": {
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1-score": 0.9473684210526315,
+      "support": 30.0
+    },
+    "accuracy": 0.9833333333333333,
+    "macro avg": {
+      "precision": 0.9842069892473119,
+      "recall": 0.9833333333333334,
+      "f1-score": 0.9831194856522587,
+      "support": 180.0
+    },
+    "weighted avg": {
+      "precision": 0.9842069892473119,
+      "recall": 0.9833333333333333,
+      "f1-score": 0.9831194856522586,
+      "support": 180.0
+    }
+  },
+  "confusion_matrix_labels": [
+    "ELECTRICAL_OUTPUT_LOW",
+    "NORMAL",
+    "OVER_TEMPERATURE",
+    "PARTIAL_SHADING",
+    "SENSOR_UNRELIABLE",
+    "SOILING_LIKELY"
+  ],
+  "confusion_matrix": [
+    [
+      30,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      30,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      30,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      30,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      30,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      2,
+      0,
+      27
+    ]
+  ]
+}

@@ -1,0 +1,2 @@
+# Backwards-compatible alias for the original TiDB/MySQL-compatible setup.
+-r requirements-cloud.txt
